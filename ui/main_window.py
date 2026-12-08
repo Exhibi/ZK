@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QPushButton, QTabWidget, QTableWidget, QTableWidgetItem,
     QLineEdit, QComboBox, QMessageBox, QPlainTextEdit,
     QFrame, QFormLayout, QDialog, QDialogButtonBox, QMenu,
-    QAbstractItemView, QFileDialog, QProgressDialog, QGroupBox
+    QAbstractItemView, QFileDialog, QProgressDialog, QGroupBox, QCheckBox
 )
 
 from core.logger import log
@@ -19,6 +19,7 @@ from master.server import MasterServer
 from agent.client import AgentClient
 from agent.emulator import list_emulators, find_console
 from agent.ruyuan_script import RuYuanScript
+from scripts.script_manager import ScriptManager
 from .theme import STYLE
 
 
@@ -686,6 +687,27 @@ class MainWindow(QMainWindow):
         script_layout.addWidget(self.script_log_view)
         layout.addWidget(script_group)
 
+        # 模块化游戏任务清单：从 games/<game_id>/game.json 读取
+        task_group = QGroupBox("模块化任务选择（如鸢）")
+        task_layout = QVBoxLayout(task_group)
+        task_hint = QLabel(
+            "按模块勾选任务；任务会按配置顺序执行。未完成实机画面标定的任务会保持禁用，避免误操作。"
+        )
+        task_hint.setWordWrap(True)
+        task_layout.addWidget(task_hint)
+        self.script_manager = ScriptManager()
+        self.script_task_checks = {}
+        self.script_task_list_layout = QVBoxLayout()
+        task_layout.addLayout(self.script_task_list_layout)
+        task_toolbar = QHBoxLayout()
+        self.script_task_refresh_button = QPushButton("刷新任务列表")
+        self.script_task_refresh_button.clicked.connect(self.refresh_script_task_list)
+        task_toolbar.addWidget(self.script_task_refresh_button)
+        task_toolbar.addStretch()
+        task_layout.addLayout(task_toolbar)
+        layout.addWidget(task_group)
+        self.refresh_script_task_list()
+
         self.add_placeholder_label(
             layout,
             "路线安全规则：如果识别到的剧情节点没有对应攻略，或指定选项不存在，脚本会停止该模拟器，不会随机选择。"
@@ -697,6 +719,49 @@ class MainWindow(QMainWindow):
 
         return page
 
+
+    # ---------------- 模块化游戏任务列表 ----------------
+
+    def refresh_script_task_list(self):
+        if not hasattr(self, "script_task_list_layout"):
+            return
+        while self.script_task_list_layout.count():
+            item = self.script_task_list_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self.script_task_checks.clear()
+        try:
+            game = self.script_manager.get_game("ruyuan")
+            tasks = self.script_manager.list_tasks("ruyuan")
+            title = QLabel(f"当前游戏：{game.get('name', '如鸢')}    任务数：{len(tasks)}")
+            title.setStyleSheet("font-weight:600;color:#17345c;")
+            self.script_task_list_layout.addWidget(title)
+            groups = {}
+            for task in tasks:
+                groups.setdefault(task["group"], []).append(task)
+            for group_name, group_tasks in groups.items():
+                group_label = QLabel(group_name)
+                group_label.setStyleSheet("font-weight:600;color:#2563eb;margin-top:5px;")
+                self.script_task_list_layout.addWidget(group_label)
+                for task in group_tasks:
+                    available = bool(task.get("available", False))
+                    suffix = "" if available else "（待画面标定）"
+                    checkbox = QCheckBox(task["name"] + suffix)
+                    checkbox.setEnabled(available)
+                    checkbox.setProperty("task_id", task["task_id"])
+                    self.script_task_checks[task["task_id"]] = checkbox
+                    self.script_task_list_layout.addWidget(checkbox)
+            if not tasks:
+                self.script_task_list_layout.addWidget(QLabel("尚未配置任务。"))
+        except Exception as exc:
+            self.script_task_list_layout.addWidget(QLabel(f"任务列表加载失败：{exc}"))
+
+    def selected_script_task_ids(self):
+        return [
+            task_id for task_id, checkbox in self.script_task_checks.items()
+            if checkbox.isChecked()
+        ]
 
     # ---------------- 如鸢自动剧情脚本 ----------------
 
