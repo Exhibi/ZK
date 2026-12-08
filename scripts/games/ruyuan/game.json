@@ -1,0 +1,38 @@
+{
+  "game_id": "ruyuan",
+  "name": "如鸢",
+  "version": "1.0",
+  "description": "如鸢游戏自动化模块。引导、主线等任务独立配置与勾选。",
+  "engine": "agent.ruyuan_script.RuYuanScript",
+  "tasks": [
+    {
+      "task_id": "guide_new_player",
+      "name": "新手引导",
+      "group": "引导任务",
+      "order": 10,
+      "available": false,
+      "entry": "guide"
+    },
+    {
+      "task_id": "mainline_chapter_01",
+      "name": "主线第一章",
+      "group": "主线任务",
+      "order": 100,
+      "available": false,
+      "entry": "mainline.chapter_01"
+    },
+    {
+      "task_id": "mainline_chapter_02",
+      "name": "主线第二章",
+      "group": "主线任务",
+      "order": 110,
+      "available": false,
+      "entry": "mainline.chapter_02"
+    }
+  ],
+  "selection": {
+    "remember_last_selection": true,
+    "run_in_order": true,
+    "stop_on_task_failure": true
+  }
+}
