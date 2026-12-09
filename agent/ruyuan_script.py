@@ -60,7 +60,7 @@ class RuYuanScript:
         self.on_log = on_log or (lambda _msg: None)
         self.stop_event = stop_event or threading.Event()
         self.pause_event = pause_event or threading.Event()
-        self.task_ids = list(task_ids or ["guide_new_player"])
+        self.task_ids = list(task_ids or [])
         self.task_options = dict(task_options or {})
         self.config = self._load_config()
         self.last_frame = None
