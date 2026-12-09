@@ -1,18 +1,26 @@
 {
   "package": "",
-  "poll_interval": 1.2,
-  "action_cooldown": 1.0,
+  "poll_interval": 0.8,
+  "action_cooldown": 0.9,
   "max_retries": 3,
-  "unknown_screen_limit": 45,
-  "random_offset_px": 3,
-  "dialogue_tap_region": [0.12, 0.55, 0.90, 0.94],
+  "unknown_screen_limit": 35,
+  "random_offset_px": 4,
   "stop_on_unknown_option": true,
-  "option_routes": [],
-  "templates": {
-    "start_game": "templates/start_game.png",
-    "continue": "templates/continue.png",
-    "map_forward": "templates/map_forward.png",
-    "dialogue_next": "templates/dialogue_next.png",
-    "dialogue_indicator": "templates/dialogue_indicator.png"
-  }
+  "guide_route": [
+    {
+      "option_count": 2,
+      "index": 1,
+      "label": "询问召自己入宫的原因"
+    },
+    {
+      "option_count": 2,
+      "index": 1,
+      "label": "好奇这竹简的来历"
+    },
+    {
+      "option_count": 1,
+      "index": 0,
+      "label": "熄灭烛火"
+    }
+  ]
 }
