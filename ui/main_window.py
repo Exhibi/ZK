@@ -532,10 +532,7 @@ class MainWindow(QMainWindow):
             "任务管理",
             "预留任务列表、任务队列、任务分配、暂停、恢复和结果回传接口。"
         )
-        self.add_placeholder_tab(
-            "脚本管理",
-            "预留脚本列表、脚本版本、插件目录和脚本执行接口。"
-        )
+        self.build_script_management_tab()
         self.add_placeholder_tab(
             "图色识别",
             "预留本地截图、RGB/HSV 取色、坐标采集、ROI 区域框选和图色检测。"
@@ -641,7 +638,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.agent_info)
 
         toolbar = QHBoxLayout()
-        self.scan_button = QPushButton("立即扫描模拟器并领取账号")
+        self.scan_button = QPushButton("立即扫描并上报模拟器状态")
         self.scan_button.clicked.connect(self.scan_emulators)
         toolbar.addWidget(self.scan_button)
         toolbar.addStretch()
@@ -656,66 +653,14 @@ class MainWindow(QMainWindow):
         self.emulator_table.horizontalHeader().setStretchLastSection(True)
         layout.addWidget(self.emulator_table, 1)
 
-        script_group = QGroupBox("《如鸢》自动剧情脚本")
-        script_layout = QVBoxLayout(script_group)
-        controls = QHBoxLayout()
-        self.script_emulator_combo = QComboBox()
-        self.script_emulator_combo.setMinimumWidth(220)
-        self.script_start_button = QPushButton("启动自动剧情")
-        self.script_stop_button = QPushButton("停止脚本")
-        self.script_stop_button.setEnabled(False)
-        self.script_start_button.clicked.connect(self.start_ruyuan_script)
-        self.script_stop_button.clicked.connect(self.stop_ruyuan_script)
-        controls.addWidget(QLabel("目标模拟器："))
-        controls.addWidget(self.script_emulator_combo)
-        controls.addWidget(self.script_start_button)
-        controls.addWidget(self.script_stop_button)
-        controls.addStretch()
-        script_layout.addLayout(controls)
-
-        self.script_status_label = QLabel(
-            "规则：全部剧情自动推进；剧情选项严格按固定攻略路线选择。"
+        status_group = QGroupBox("本机模拟器状态")
+        status_layout = QVBoxLayout(status_group)
+        status_tip = QLabel(
+            "辅助执行端只负责扫描并上报本机模拟器状态。脚本任务由中控统一选择、启动、暂停和停止。"
         )
-        self.script_status_label.setWordWrap(True)
-        script_layout.addWidget(self.script_status_label)
-
-        self.script_log_view = QPlainTextEdit()
-        self.script_log_view.setReadOnly(True)
-        self.script_log_view.setMaximumBlockCount(1500)
-        self.script_log_view.setPlaceholderText("自动剧情执行日志……")
-        self.script_log_view.setMaximumHeight(155)
-        script_layout.addWidget(self.script_log_view)
-        layout.addWidget(script_group)
-
-        # 模块化游戏任务清单：从 games/<game_id>/game.json 读取
-        task_group = QGroupBox("模块化任务选择（如鸢）")
-        task_layout = QVBoxLayout(task_group)
-        task_hint = QLabel(
-            "按模块勾选任务；任务会按配置顺序执行。未完成实机画面标定的任务会保持禁用，避免误操作。"
-        )
-        task_hint.setWordWrap(True)
-        task_layout.addWidget(task_hint)
-        self.script_manager = ScriptManager()
-        self.script_task_checks = {}
-        self.script_task_list_layout = QVBoxLayout()
-        task_layout.addLayout(self.script_task_list_layout)
-        task_toolbar = QHBoxLayout()
-        self.script_task_refresh_button = QPushButton("刷新任务列表")
-        self.script_task_refresh_button.clicked.connect(self.refresh_script_task_list)
-        task_toolbar.addWidget(self.script_task_refresh_button)
-        task_toolbar.addStretch()
-        task_layout.addLayout(task_toolbar)
-        layout.addWidget(task_group)
-        self.refresh_script_task_list()
-
-        self.add_placeholder_label(
-            layout,
-            "路线安全规则：如果识别到的剧情节点没有对应攻略，或指定选项不存在，脚本会停止该模拟器，不会随机选择。"
-        )
-        self.add_placeholder_label(
-            layout,
-            "首次运行前需要配置剧情按钮模板和攻略路线。不同分辨率/游戏版本应分别验证模板，避免误点击。"
-        )
+        status_tip.setWordWrap(True)
+        status_layout.addWidget(status_tip)
+        layout.addWidget(status_group)
 
         return page
 
@@ -850,6 +795,153 @@ class MainWindow(QMainWindow):
             self.script_start_button.setEnabled(True)
             self.script_stop_button.setEnabled(False)
 
+
+
+    # ---------------- 中控脚本任务管理 ----------------
+
+    def build_script_management_tab(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        intro = QLabel(
+            "在中控选择一套任务，启动后将发送给所有在线辅助执行端。"
+            "每台辅助端在自己的本机模拟器上执行。"
+        )
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+
+        self.script_manager = ScriptManager()
+        self.script_task_checks = {}
+        self.script_task_list_layout = QVBoxLayout()
+        layout.addLayout(self.script_task_list_layout)
+
+        toolbar = QHBoxLayout()
+        refresh_button = QPushButton("刷新任务列表")
+        refresh_button.clicked.connect(self.refresh_script_task_list)
+        toolbar.addWidget(refresh_button)
+        toolbar.addStretch()
+        self.task_start_button = QPushButton("启动所有在线辅助端")
+        self.task_pause_button = QPushButton("暂停")
+        self.task_resume_button = QPushButton("继续")
+        self.task_stop_button = QPushButton("停止")
+        self.task_pause_button.setEnabled(False)
+        self.task_resume_button.setEnabled(False)
+        self.task_stop_button.setEnabled(False)
+        self.task_start_button.clicked.connect(self.start_distributed_task)
+        self.task_pause_button.clicked.connect(lambda: self.send_task_control("pause"))
+        self.task_resume_button.clicked.connect(lambda: self.send_task_control("resume"))
+        self.task_stop_button.clicked.connect(lambda: self.send_task_control("stop"))
+        toolbar.addWidget(self.task_start_button)
+        toolbar.addWidget(self.task_pause_button)
+        toolbar.addWidget(self.task_resume_button)
+        toolbar.addWidget(self.task_stop_button)
+        layout.addLayout(toolbar)
+
+        self.task_status_label = QLabel("当前没有下发任务。")
+        layout.addWidget(self.task_status_label)
+        self.task_log_view = QPlainTextEdit()
+        self.task_log_view.setReadOnly(True)
+        self.task_log_view.setMaximumBlockCount(1000)
+        layout.addWidget(self.task_log_view, 1)
+        self.refresh_script_task_list()
+        self.tabs.addTab(page, "脚本管理")
+
+    def refresh_script_task_list(self):
+        if not hasattr(self, "script_task_list_layout"):
+            return
+        while self.script_task_list_layout.count():
+            item = self.script_task_list_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self.script_task_checks.clear()
+        try:
+            game = self.script_manager.get_game("ruyuan")
+            tasks = self.script_manager.list_tasks("ruyuan")
+            title = QLabel("当前游戏：{}    任务数：{}".format(game.get("name", "如鸢"), len(tasks)))
+            title.setStyleSheet("font-weight:600;color:#17345c;")
+            self.script_task_list_layout.addWidget(title)
+            groups = {}
+            for task in tasks:
+                groups.setdefault(task["group"], []).append(task)
+            for group_name, group_tasks in groups.items():
+                group_label = QLabel(group_name)
+                group_label.setStyleSheet("font-weight:600;color:#2563eb;margin-top:5px;")
+                self.script_task_list_layout.addWidget(group_label)
+                for task in group_tasks:
+                    available = bool(task.get("available", False))
+                    suffix = "" if available else "（待画面标定）"
+                    checkbox = QCheckBox(task["name"] + suffix)
+                    checkbox.setEnabled(available)
+                    checkbox.setProperty("task_id", task["task_id"])
+                    self.script_task_checks[task["task_id"]] = checkbox
+                    self.script_task_list_layout.addWidget(checkbox)
+            if not tasks:
+                self.script_task_list_layout.addWidget(QLabel("尚未配置任务。"))
+        except Exception as exc:
+            self.script_task_list_layout.addWidget(QLabel("任务列表加载失败：{}".format(exc)))
+
+    def selected_script_task_ids(self):
+        return [
+            task_id for task_id, checkbox in self.script_task_checks.items()
+            if checkbox.isChecked()
+        ]
+
+    def _append_task_log(self, message):
+        self.write_log(message)
+        if hasattr(self, "task_log_view"):
+            self.task_log_view.appendPlainText(str(message))
+
+    def start_distributed_task(self):
+        if not self.is_master_mode() or self.server is None:
+            return
+        selected = self.selected_script_task_ids()
+        if not selected:
+            QMessageBox.information(self, "请选择任务", "请至少勾选一个已完成画面标定的任务。")
+            return
+        task_id = "ruyuan-{}-{}".format(int(time.time()), threading.get_ident())
+        payload = {
+            "task_id": task_id,
+            "game_id": "ruyuan",
+            "task_ids": selected,
+            "options": {
+                "skip_story": True,
+                "auto_advance": True,
+                "fixed_route_only": True,
+                "stop_on_unknown_choice": True
+            }
+        }
+        self.server.broadcast_command({"type": "task_start", "task": payload})
+        self._active_distributed_task = task_id
+        self.task_status_label.setText("任务已下发：{}（等待辅助端确认）".format(task_id))
+        self.task_pause_button.setEnabled(True)
+        self.task_stop_button.setEnabled(True)
+        self.task_resume_button.setEnabled(False)
+        self._append_task_log("已向所有在线辅助执行端下发任务：{}".format(selected))
+
+    def send_task_control(self, action):
+        if not self.is_master_mode() or self.server is None:
+            return
+        task_id = getattr(self, "_active_distributed_task", None)
+        if not task_id:
+            return
+        self.server.broadcast_command({
+            "type": "task_control",
+            "task_id": task_id,
+            "action": action
+        })
+        if action == "pause":
+            self.task_status_label.setText("已发送全局暂停指令")
+            self.task_resume_button.setEnabled(True)
+        elif action == "resume":
+            self.task_status_label.setText("已发送全局继续指令")
+            self.task_resume_button.setEnabled(False)
+        elif action == "stop":
+            self.task_status_label.setText("已发送全局停止指令")
+            self.task_pause_button.setEnabled(False)
+            self.task_resume_button.setEnabled(False)
+            self.task_stop_button.setEnabled(False)
+            self._active_distributed_task = None
+        self._append_task_log("已发送任务控制指令：{}".format(action))
 
     # ---------------- 占位页面 ----------------
 
@@ -1028,7 +1120,14 @@ class MainWindow(QMainWindow):
             )
 
         elif kind == "message":
-            self.write_log("收到辅助端消息：" + str(data.get("message")))
+            message = data.get("message") or {}
+            self.write_log("收到辅助端消息：" + str(message))
+            if message.get("type") in ("task_ack", "task_progress", "emulator_status"):
+                self._append_task_log("辅助端 {}：{}".format(data.get("agent_id"), message))
+            if message.get("type") == "task_progress" and hasattr(self, "task_status_label"):
+                self.task_status_label.setText(
+                    "辅助端 {} 任务状态：{}".format(data.get("agent_id"), message.get("status", "运行中"))
+                )
 
         elif kind == "progress":
             self.write_log(
@@ -1052,7 +1151,7 @@ class MainWindow(QMainWindow):
             return
 
         self.scan_button.setEnabled(False)
-        self.scan_button.setText("正在扫描并领取……")
+        self.scan_button.setText("正在扫描模拟器……")
 
         worker = EmulatorAccountWorker(
             self.client, self._requested_emulators
@@ -1067,7 +1166,7 @@ class MainWindow(QMainWindow):
 
     def emulator_scan_finished(self, rows, messages, error_text):
         self.scan_button.setEnabled(True)
-        self.scan_button.setText("立即扫描模拟器并领取账号")
+        self.scan_button.setText("立即扫描并上报模拟器状态")
         self._emulator_worker = None
 
         if error_text:
@@ -1078,7 +1177,6 @@ class MainWindow(QMainWindow):
             return
 
         self._emulator_rows = rows
-        self._refresh_script_emulators(rows)
 
         for row in rows:
             if row.get("status") == "已领取":
