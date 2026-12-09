@@ -82,7 +82,7 @@ class StartupWindow(QMainWindow):
         )
         mode_layout.addWidget(self.master_btn)
 
-        self.agent_btn = QPushButton("仅启动辅助端")
+        self.agent_btn = QPushButton("仅启动辅助执行端")
         self.agent_btn.setMinimumHeight(42)
         self.agent_btn.clicked.connect(
             lambda: self.open_mode("agent")
@@ -125,7 +125,7 @@ class StartupWindow(QMainWindow):
 
         self.agent_name = QLineEdit()
         self.agent_name.setPlaceholderText(
-            "例如：辅助端-01"
+            "例如：辅助执行端-01"
         )
         form.addRow("辅助端名称：", self.agent_name)
 
@@ -214,7 +214,7 @@ class StartupWindow(QMainWindow):
         )
 
         self.agent_name.setText(
-            agent.get("name", "辅助端-01")
+            agent.get("name", "辅助执行端-01")
         )
 
         remember = security.get(
