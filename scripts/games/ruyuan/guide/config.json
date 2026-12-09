@@ -1,0 +1,25 @@
+{
+  "poll_interval": 0.8,
+  "action_cooldown": 0.9,
+  "max_retries": 3,
+  "unknown_screen_limit": 35,
+  "random_offset_px": 4,
+  "stop_on_unknown_option": true,
+  "guide_route": [
+    {
+      "option_count": 2,
+      "index": 1,
+      "label": "询问召自己入宫的原因"
+    },
+    {
+      "option_count": 2,
+      "index": 1,
+      "label": "好奇这竹简的来历"
+    },
+    {
+      "option_count": 1,
+      "index": 0,
+      "label": "熄灭烛火"
+    }
+  ]
+}
