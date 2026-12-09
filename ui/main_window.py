@@ -782,16 +782,19 @@ class MainWindow(QMainWindow):
             worker.deleteLater()
         success = bool(result.get("success"))
         reason = result.get("reason", "")
-        if success:
-            self.script_status_label.setText(f"模拟器 {index}：脚本已停止。")
-        else:
-            self.script_status_label.setText(
-                f"模拟器 {index}：已安全暂停，原因：{reason}"
-            )
+        if hasattr(self, "script_status_label"):
+            if success:
+                self.script_status_label.setText("模拟器 {}：脚本已停止。".format(index))
+            else:
+                self.script_status_label.setText(
+                    "模拟器 {}：已安全暂停，原因：{}".format(index, reason)
+                )
         self._append_script_log(
-            f"[如鸢][模拟器{index}] 执行结束：{result}"
+            "[如鸢][模拟器{}] 执行结束：{}".format(index, result)
         )
-        if not any(w.isRunning() for w in self._script_workers.values()):
+        if hasattr(self, "script_start_button") and not any(
+            w.isRunning() for w in self._script_workers.values()
+        ):
             self.script_start_button.setEnabled(True)
             self.script_stop_button.setEnabled(False)
 
@@ -1282,9 +1285,26 @@ class MainWindow(QMainWindow):
             self.write_log(message)
 
         self.agent_info.setText(
-            f"已扫描 {len(rows)} 台模拟器；"
-            f"已领取 {len(self._requested_emulators)} 台"
+            "已扫描 {} 台模拟器；已领取账号的模拟器 {} 台".format(
+                len(rows), len(self._requested_emulators)
+            )
         )
+        if self.client is not None and self._agent_connected:
+            try:
+                self.client.request_sync({
+                    "type": "emulator_status",
+                    "emulators": [
+                        {
+                            "index": item.get("index"),
+                            "name": item.get("name"),
+                            "started": bool(item.get("started")),
+                            "status": "运行中" if item.get("started") else "未启动"
+                        }
+                        for item in rows
+                    ]
+                }, timeout=8)
+            except Exception as exc:
+                self.write_log("模拟器状态上报失败：{}".format(exc), "warning")
 
     # ---------------- 账号数据加载和刷新 ----------------
 
