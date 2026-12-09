@@ -187,7 +187,7 @@ class RuYuanScript:
         """识别剧情选项的横向浅金色按钮，返回从上到下排序的中心点。"""
         hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
         h, w = frame.shape[:2]
-        y1, y2 = int(h * 0.40), int(h * 0.69)
+        y1, y2 = int(h * 0.38), int(h * 0.84)
         roi = hsv[y1:y2, int(w * 0.04):int(w * 0.96)]
         # 选项按钮为高亮、低至中饱和的暖白/浅金色；背景有暗化遮罩。
         mask = cv2.inRange(
@@ -206,7 +206,7 @@ class RuYuanScript:
             aspect = bw / max(1, bh)
             if bw < w * 0.58 or bh < h * 0.025 or bh > h * 0.085 or aspect < 5.0:
                 continue
-            if y + y1 < h * 0.42 or y + y1 > h * 0.67:
+            if y + y1 < h * 0.40 or y + y1 > h * 0.82:
                 continue
             found.append((x_offset + x + bw // 2, y1 + y + bh // 2, bw, bh))
         found.sort(key=lambda item: item[1])
