@@ -36,7 +36,7 @@ class StartupWindow(QMainWindow):
         self.cfg = cfg
         self.children_windows = []
 
-        self.setWindowTitle("雷电模拟器中控 - 启动")
+        self.setWindowTitle("启动模式选择")
         self.resize(680, 570)
         self.setMinimumWidth(620)
         self.setStyleSheet(STYLE)

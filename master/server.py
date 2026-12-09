@@ -49,8 +49,65 @@ class MasterServer:
         )
         await writer.drain()
 
+    async def _broadcast_command(self, payload):
+        sent = 0
+        stale = []
+        for agent_id, writer in list(self.clients.items()):
+            if writer.is_closing():
+                stale.append(agent_id)
+                continue
+            try:
+                await self._send(writer, payload)
+                sent += 1
+            except Exception as exc:
+                log("向辅助端 {} 下发指令失败：{}".format(agent_id, exc), "warning")
+                stale.append(agent_id)
+        for agent_id in stale:
+            writer = self.clients.get(agent_id)
+            if writer and writer.is_closing():
+                self.clients.pop(agent_id, None)
+        return sent
+
+    def broadcast_command(self, payload):
+        if not self.loop or not self.loop.is_running():
+            raise RuntimeError("中控服务尚未启动")
+        future = asyncio.run_coroutine_threadsafe(
+            self._broadcast_command(payload), self.loop
+        )
+        return future.result(timeout=10)
+
     async def _handle_message(self, agent_id, msg):
         kind = msg.get("type")
+
+        if kind == "emulator_status":
+            emulators = msg.get("emulators", [])
+            if not isinstance(emulators, list):
+                emulators = []
+            safe_rows = []
+            for item in emulators[:100]:
+                if not isinstance(item, dict):
+                    continue
+                safe_rows.append({
+                    "index": item.get("index"),
+                    "name": str(item.get("name", ""))[:100],
+                    "started": bool(item.get("started")),
+                    "status": str(item.get("status", ""))[:40]
+                })
+            self._emit("message", {
+                "agent_id": agent_id,
+                "message": {
+                    "type": "emulator_status",
+                    "emulators": safe_rows
+                }
+            })
+            return {"type": "operation_result", "success": True, "message": "模拟器状态已上报"}
+
+        if kind in ("task_ack", "task_progress"):
+            self._emit("message", {
+                "agent_id": agent_id,
+                "message": msg
+            })
+            return {"type": "operation_result", "success": True, "message": "任务状态已收到"}
 
         # 心跳
         if kind == "heartbeat":

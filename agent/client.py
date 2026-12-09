@@ -196,6 +196,8 @@ class AgentClient:
 
                 if not future.done():
                     future.set_result(msg)
+            else:
+                self._emit("command", msg)
 
     async def _run(self):
         self.loop = asyncio.get_running_loop()

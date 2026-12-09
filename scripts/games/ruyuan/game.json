@@ -1,16 +1,16 @@
 {
   "game_id": "ruyuan",
   "name": "如鸢",
-  "version": "1.0",
-  "description": "如鸢游戏自动化模块。引导、主线等任务独立配置与勾选。",
+  "version": "1.1",
+  "description": "按用户录屏标定的开局新手引导执行；主线章节仍需后续录屏标定。",
   "engine": "agent.ruyuan_script.RuYuanScript",
   "tasks": [
     {
       "task_id": "guide_new_player",
-      "name": "新手引导",
+      "name": "新手引导（开局剧情）",
       "group": "引导任务",
       "order": 10,
-      "available": false,
+      "available": true,
       "entry": "guide"
     },
     {
