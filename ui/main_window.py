@@ -1128,12 +1128,87 @@ class MainWindow(QMainWindow):
                 self.task_status_label.setText(
                     "辅助端 {} 任务状态：{}".format(data.get("agent_id"), message.get("status", "运行中"))
                 )
+        elif kind == "command":
+            self.handle_master_command(data)
 
         elif kind == "progress":
             self.write_log(
                 f"账号进度更新：账号 ID={data.get('account_id')}"
             )
             self.refresh_all_accounts()
+
+
+    def handle_master_command(self, message):
+        if not self.is_agent_mode():
+            return
+        command = message.get("type")
+        if command == "task_start":
+            task = message.get("task") or {}
+            task_id = str(task.get("task_id", ""))
+            if not task_id:
+                return
+            if getattr(self, "_agent_task_id", None) == task_id:
+                return
+            self._agent_task_id = task_id
+            self._agent_task_options = task.get("options", {})
+            self._append_agent_command_log("收到中控任务：{}".format(task_id))
+            self._start_task_on_local_emulators(task)
+            self.client.request_sync({
+                "type": "task_ack",
+                "task_id": task_id,
+                "status": "accepted"
+            }, timeout=8)
+        elif command == "task_control":
+            task_id = str(message.get("task_id", ""))
+            if task_id != getattr(self, "_agent_task_id", None):
+                return
+            action = message.get("action")
+            for worker in list(self._script_workers.values()):
+                if action == "pause":
+                    worker.pause()
+                elif action == "resume":
+                    worker.resume()
+                elif action == "stop":
+                    worker.stop()
+            self._append_agent_command_log("中控控制指令：{}".format(action))
+            if action == "stop":
+                self._agent_task_id = None
+            self.client.request_sync({
+                "type": "task_progress",
+                "task_id": task_id,
+                "status": action
+            }, timeout=8)
+
+    def _append_agent_command_log(self, message):
+        self.write_log(message)
+
+    def _start_task_on_local_emulators(self, task):
+        if not self._emulator_rows:
+            self.write_log("本机尚未扫描到模拟器，无法启动中控任务。", "warning")
+            return
+        try:
+            console = find_console()
+        except Exception as exc:
+            self.write_log("获取雷电控制程序失败：{}".format(exc), "error")
+            return
+        started = [
+            row for row in self._emulator_rows
+            if row.get("started")
+        ]
+        if not started:
+            self.write_log("本机没有正在运行的模拟器，任务未启动。", "warning")
+            return
+        for row in started:
+            index = int(row.get("index"))
+            old = self._script_workers.get(index)
+            if old and old.isRunning():
+                continue
+            worker = RuYuanScriptWorker(index, console)
+            worker.message.connect(self.write_log)
+            worker.result_ready.connect(self.ruyuan_script_finished)
+            self._script_workers[index] = worker
+            worker.start()
+        self.write_log("已在本机 {} 台运行中的模拟器启动任务。".format(len(started)))
 
     # ---------------- 辅助端自动扫描和领取 ----------------
 
