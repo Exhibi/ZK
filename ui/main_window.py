@@ -339,6 +339,7 @@ class MainWindow(QMainWindow):
 
         self._all_accounts = []
         self._all_agents = []
+        self._emulator_status_by_agent = {}
 
         self._import_worker = None
         self._import_dialog = None
@@ -526,7 +527,14 @@ class MainWindow(QMainWindow):
         self.device_table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.device_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.device_table.horizontalHeader().setStretchLastSection(True)
-        self.tabs.addTab(self.device_table, "辅助端管理")
+        self.tabs.addTab(self.device_table, "辅助执行端管理")
+
+        self.emulator_status_table = QTableWidget(0, 5)
+        self.emulator_status_table.setHorizontalHeaderLabels(["辅助执行端", "模拟器序号", "模拟器名称", "运行状态", "最后上报"])
+        self.emulator_status_table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.emulator_status_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.emulator_status_table.horizontalHeader().setStretchLastSection(True)
+        self.tabs.addTab(self.emulator_status_table, "模拟器状态")
 
         self.add_placeholder_tab(
             "任务管理",
@@ -1127,6 +1135,10 @@ class MainWindow(QMainWindow):
             self.write_log("收到辅助端消息：" + str(message))
             if message.get("type") in ("task_ack", "task_progress", "emulator_status"):
                 self._append_task_log("辅助端 {}：{}".format(data.get("agent_id"), message))
+            if message.get("type") == "emulator_status":
+                agent_id = str(data.get("agent_id", ""))
+                self._emulator_status_by_agent[agent_id] = message.get("emulators", [])
+                self.render_emulator_status_table()
             if message.get("type") == "task_progress" and hasattr(self, "task_status_label"):
                 self.task_status_label.setText(
                     "辅助端 {} 任务状态：{}".format(data.get("agent_id"), message.get("status", "运行中"))
@@ -1427,6 +1439,24 @@ class MainWindow(QMainWindow):
         finally:
             table.setUpdatesEnabled(True)
 
+    def render_emulator_status_table(self):
+        table = getattr(self, "emulator_status_table", None)
+        if table is None:
+            return
+        rows = []
+        for agent_id, emulators in self._emulator_status_by_agent.items():
+            for item in emulators:
+                rows.append((agent_id, item))
+        table.setUpdatesEnabled(False)
+        try:
+            table.setRowCount(len(rows))
+            for row_index, pair in enumerate(rows):
+                agent_id, item = pair
+                values = [agent_id, item.get("index", ""), item.get("name", ""), item.get("status", ""), time.strftime("%Y-%m-%d %H:%M:%S")]
+                for column, value in enumerate(values):
+                    table.setItem(row_index, column, QTableWidgetItem(str(value)))
+        finally:
+            table.setUpdatesEnabled(True)
     # ---------------- 辅助端列表和统计 ----------------
 
     def refresh_agents(self):
