@@ -288,12 +288,24 @@ class RuYuanScript:
         return False
 
     def _looks_like_notice(self, frame):
-        """公告页是屏幕中央的大块浅色弹窗；用于按返回键关闭。"""
+        """识别被暗化背景衬托的大公告面板，或全白的用户中心页。"""
         h, w = frame.shape[:2]
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         roi = gray[int(h * 0.14):int(h * 0.90), int(w * 0.05):int(w * 0.95)]
         bright_ratio = float(np.count_nonzero(roi > 205)) / float(roi.size or 1)
-        return bright_ratio > 0.34
+        center_mean = float(np.mean(roi))
+        corners = np.concatenate([
+            gray[:int(h * 0.12), :int(w * 0.18)].reshape(-1),
+            gray[:int(h * 0.12), int(w * 0.82):].reshape(-1),
+            gray[int(h * 0.90):, :int(w * 0.18)].reshape(-1),
+            gray[int(h * 0.90):, int(w * 0.82):].reshape(-1),
+        ])
+        outside_mean = float(np.mean(corners)) if corners.size else center_mean
+        # 公告弹窗：面板明显亮于被遮罩压暗的背景。
+        if bright_ratio > 0.26 and center_mean - outside_mean > 38:
+            return True
+        # 用户中心页：整个页面近乎纯白，四角也同样明亮。
+        return center_mean > 210 and bright_ratio > 0.72
 
     def _find_start_logo(self, frame):
         """检测开始界面中央圆形游戏标识。"""
