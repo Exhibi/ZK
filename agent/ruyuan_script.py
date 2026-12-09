@@ -342,6 +342,7 @@ class RuYuanScript:
     def _run_guide(self):
         idle = 0
         retries = 0
+        game_icon_checked = False
         self._log("开始执行已标定的新手引导开局流程")
         while not self.stop_event.is_set():
             self._wait_while_paused()
@@ -350,6 +351,19 @@ class RuYuanScript:
             try:
                 frame = self.screenshot()
                 h, w = frame.shape[:2]
+
+                # 如果模拟器仍停留在 Android 桌面，优先通过无障碍节点查找“如鸢”图标。
+                # 仅点击名称完全匹配的游戏图标，不使用桌面固定坐标。
+                if not game_icon_checked:
+                    game_icon_checked = True
+                    for node in self.ui_nodes():
+                        if node.text.strip() in ("如鸢", "如鸢游戏"):
+                            x1, y1, x2, y2 = node.bounds
+                            self._wait_for_action()
+                            self.tap((x1 + x2) // 2, (y1 + y2) // 2)
+                            self._log("在模拟器桌面识别到“如鸢”图标，已启动游戏")
+                            self.stop_event.wait(5.0)
+                            break
 
                 # 登录弹窗：识别蓝色登录按钮，不输入或读取账号密码。
                 login_button = self._find_blue_login_button(frame)
