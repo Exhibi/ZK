@@ -1078,7 +1078,10 @@ class MainWindow(QMainWindow):
             self.refresh_all_accounts()
 
         elif kind == "offline":
-            self.write_log(f"辅助端离线：{data.get('agent_id')}")
+            agent_id = str(data.get("agent_id", ""))
+            self.write_log("辅助端离线：{}".format(agent_id))
+            self._emulator_status_by_agent.pop(agent_id, None)
+            self.render_emulator_status_table()
             self.refresh_all_accounts()
 
         elif kind == "server":
@@ -1178,12 +1181,17 @@ class MainWindow(QMainWindow):
             self._agent_task_id = task_id
             self._agent_task_options = task.get("options", {})
             self._append_agent_command_log("收到中控任务：{}".format(task_id))
-            self._start_task_on_local_emulators(task)
-            self.client.request_sync({
-                "type": "task_ack",
-                "task_id": task_id,
-                "status": "accepted"
-            }, timeout=8)
+            started = self._start_task_on_local_emulators(task)
+            try:
+                self.client.request_sync({
+                    "type": "task_ack",
+                    "task_id": task_id,
+                    "status": "accepted" if started else "rejected"
+                }, timeout=8)
+            except Exception as exc:
+                self.write_log("任务确认回传失败：{}".format(exc), "warning")
+            if not started:
+                self._agent_task_id = None
         elif command == "task_control":
             task_id = str(message.get("task_id", ""))
             if task_id != getattr(self, "_agent_task_id", None):
@@ -1211,19 +1219,19 @@ class MainWindow(QMainWindow):
     def _start_task_on_local_emulators(self, task):
         if not self._emulator_rows:
             self.write_log("本机尚未扫描到模拟器，无法启动中控任务。", "warning")
-            return
+            return False
         try:
             console = find_console()
         except Exception as exc:
             self.write_log("获取雷电控制程序失败：{}".format(exc), "error")
-            return
+            return False
         started = [
             row for row in self._emulator_rows
             if row.get("started")
         ]
         if not started:
             self.write_log("本机没有正在运行的模拟器，任务未启动。", "warning")
-            return
+            return False
         for row in started:
             index = int(row.get("index"))
             old = self._script_workers.get(index)
@@ -1235,6 +1243,7 @@ class MainWindow(QMainWindow):
             self._script_workers[index] = worker
             worker.start()
         self.write_log("已在本机 {} 台运行中的模拟器启动任务。".format(len(started)))
+        return True
 
     # ---------------- 辅助端自动扫描和领取 ----------------
 
