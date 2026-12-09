@@ -363,6 +363,8 @@ class RuYuanScript:
                             self.tap((x1 + x2) // 2, (y1 + y2) // 2)
                             self._log("在模拟器桌面识别到“如鸢”图标，已启动游戏")
                             self.stop_event.wait(5.0)
+                            frame = self.screenshot()
+                            h, w = frame.shape[:2]
                             break
 
                 # 登录弹窗：识别蓝色登录按钮，不输入或读取账号密码。
