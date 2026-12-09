@@ -360,7 +360,7 @@ class MainWindow(QMainWindow):
 
         mode_titles = {
             "master": "主控模式",
-            "agent": "辅助模式",
+            "agent": "辅助执行端",
             "both": "中控 + 本机辅助模式",
         }
 
