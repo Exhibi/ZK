@@ -31,7 +31,7 @@ except Exception:
 
 
 ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_CONFIG = ROOT / "scripts" / "ruyuan" / "config.json"
+DEFAULT_CONFIG = ROOT / "scripts" / "games" / "ruyuan" / "guide" / "config.json"
 
 
 @dataclass
