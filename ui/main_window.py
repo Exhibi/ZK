@@ -921,9 +921,16 @@ class MainWindow(QMainWindow):
                 "stop_on_unknown_choice": True
             }
         }
-        self.server.broadcast_command({"type": "task_start", "task": payload})
+        try:
+            sent_count = self.server.broadcast_command({"type": "task_start", "task": payload})
+        except Exception as exc:
+            QMessageBox.warning(self, "下发失败", "任务下发失败：{}".format(exc))
+            return
+        if sent_count <= 0:
+            QMessageBox.information(self, "没有在线辅助端", "当前没有在线辅助执行端，任务未下发。")
+            return
         self._active_distributed_task = task_id
-        self.task_status_label.setText("任务已下发：{}（等待辅助端确认）".format(task_id))
+        self.task_status_label.setText("任务已发送至 {} 台辅助端：{}".format(sent_count, task_id))
         self.task_pause_button.setEnabled(True)
         self.task_stop_button.setEnabled(True)
         self.task_resume_button.setEnabled(False)
@@ -935,11 +942,15 @@ class MainWindow(QMainWindow):
         task_id = getattr(self, "_active_distributed_task", None)
         if not task_id:
             return
-        self.server.broadcast_command({
-            "type": "task_control",
-            "task_id": task_id,
-            "action": action
-        })
+        try:
+            self.server.broadcast_command({
+                "type": "task_control",
+                "task_id": task_id,
+                "action": action
+            })
+        except Exception as exc:
+            self.write_log("任务控制指令发送失败：{}".format(exc), "error")
+            return
         if action == "pause":
             self.task_status_label.setText("已发送全局暂停指令")
             self.task_resume_button.setEnabled(True)
@@ -1303,7 +1314,7 @@ class MainWindow(QMainWindow):
         )
         if self.client is not None and self._agent_connected:
             try:
-                self.client.request_sync({
+                status_payload = {
                     "type": "emulator_status",
                     "emulators": [
                         {
@@ -1314,7 +1325,8 @@ class MainWindow(QMainWindow):
                         }
                         for item in rows
                     ]
-                }, timeout=8)
+                }
+                self.run_background(self.client.request_sync, status_payload, timeout=8)
             except Exception as exc:
                 self.write_log("模拟器状态上报失败：{}".format(exc), "warning")
 
