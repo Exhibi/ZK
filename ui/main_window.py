@@ -276,10 +276,12 @@ class RuYuanScriptWorker(QThread):
     message = Signal(str)
     result_ready = Signal(int, object)
 
-    def __init__(self, emulator_index, console_path):
+    def __init__(self, emulator_index, console_path, task_ids=None, task_options=None):
         super().__init__()
         self.emulator_index = int(emulator_index)
         self.console_path = str(console_path)
+        self.task_ids = list(task_ids or ["guide_new_player"])
+        self.task_options = dict(task_options or {})
         self.stop_event = threading.Event()
         self.pause_event = threading.Event()
 
@@ -300,6 +302,8 @@ class RuYuanScriptWorker(QThread):
                 on_log=self.message.emit,
                 stop_event=self.stop_event,
                 pause_event=self.pause_event,
+                task_ids=self.task_ids,
+                task_options=self.task_options,
             )
             result = engine.run()
         except Exception as exc:
@@ -360,13 +364,14 @@ class MainWindow(QMainWindow):
 
         mode_titles = {
             "master": "主控模式",
-            "agent": "辅助执行端",
+            "agent": "辅助端",
             "both": "中控 + 本机辅助模式",
         }
 
-        self.setWindowTitle(
-            "雷电模拟器局域网中控 V2.2 - " + mode_titles[mode]
-        )
+        if mode == "agent":
+            self.setWindowTitle("辅助端")
+        else:
+            self.setWindowTitle("雷电模拟器局域网中控 V2.2 - " + mode_titles[mode])
         self.resize(1450, 850)
         self.setMinimumSize(1150, 700)
         self.setStyleSheet(STYLE)
@@ -438,14 +443,14 @@ class MainWindow(QMainWindow):
 
         top = QHBoxLayout()
 
-        title = QLabel("雷电模拟器中控")
+        title = QLabel("辅助端" if self.mode == "agent" else "雷电模拟器中控")
         title.setStyleSheet(
             "font-size:24px;font-weight:700;color:#17345c;"
         )
 
         mode_titles = {
             "master": "主控中心",
-            "agent": "辅助执行端",
+            "agent": "辅助端",
             "both": "中控 + 本机辅助端",
         }
 
@@ -757,7 +762,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "无法启动脚本", str(exc))
             return
 
-        worker = RuYuanScriptWorker(index, console)
+        worker = RuYuanScriptWorker(index, console, ["guide_new_player"], {})
         worker.message.connect(self._append_script_log)
         worker.result_ready.connect(self.ruyuan_script_finished)
         self._script_workers[index] = worker
@@ -1237,7 +1242,7 @@ class MainWindow(QMainWindow):
             old = self._script_workers.get(index)
             if old and old.isRunning():
                 continue
-            worker = RuYuanScriptWorker(index, console)
+            worker = RuYuanScriptWorker(index, console, task.get("task_ids") or [], task.get("options") or {})
             worker.message.connect(self.write_log)
             worker.result_ready.connect(self.ruyuan_script_finished)
             self._script_workers[index] = worker
