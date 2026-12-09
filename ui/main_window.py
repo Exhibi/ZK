@@ -280,7 +280,7 @@ class RuYuanScriptWorker(QThread):
         super().__init__()
         self.emulator_index = int(emulator_index)
         self.console_path = str(console_path)
-        self.task_ids = list(task_ids or ["guide_new_player"])
+        self.task_ids = list(task_ids or [])
         self.task_options = dict(task_options or {})
         self.stop_event = threading.Event()
         self.pause_event = threading.Event()
