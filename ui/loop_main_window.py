@@ -18,6 +18,8 @@ from agent.emulator import (
     start_emulator,
     quit_emulator,
 )
+from agent.emulator import find_console, get_emulator_boot_status
+from agent.ruyuan_launcher import launch_ruyuan_from_home
 
 
 # ==============================
@@ -209,6 +211,7 @@ class EmulatorStartWorker(QThread):
                     "index": index,
                     "name": name,
                     "phase": "running" if started else "waiting",
+                    "game_launch_done": False,
                     "last_start_attempt": 0,
                     "retry_at": 0,
                     "initial_dispatched": bool(started),
@@ -380,15 +383,39 @@ class EmulatorStartWorker(QThread):
 
                                 continue
 
+                            # Android 完成启动后，识别桌面上的如鸢图标并自动进入游戏。
+                            if phase == "running" and not state.get("game_launch_done", False):
+                                try:
+                                    ready, boot_text = get_emulator_boot_status(index)
+                                    if not ready:
+                                        self.set_status(index, "Android 正在加载，等待桌面就绪")
+                                        continue
+                                    self.set_status(index, "系统已就绪，正在识别如鸢图标")
+                                    self.send_message(f"{state['name']}：Android 已就绪，开始识别如鸢图标。")
+                                    launched = launch_ruyuan_from_home(
+                                        str(find_console()), index, self._stop_event,
+                                        on_status=lambda message, i=index: self.set_status(i, message),
+                                    )
+                                    if launched:
+                                        state["game_launch_done"] = True
+                                        self.set_status(index, "如鸢已启动")
+                                        self.send_message(f"{state['name']}：如鸢游戏已启动。")
+                                except Exception as launch_error:
+                                    self.set_status(index, "如鸢启动检测失败，等待重试")
+                                    self.send_message(f"{state['name']}：如鸢启动检测失败：{launch_error}")
+                                    self._stop_event.wait(5)
+                                continue
+
                             # 正常运行中：持续运行，只监控意外退出
                             if phase == "running":
                                 if not is_started:
+                                    state["game_launch_done"] = False
                                     self.send_message(
                                         f"检测到 {state['name']} 意外关闭，正在自动重启原模拟器。"
                                     )
                                     self.start_one(state, "检测到意外关闭")
                                 else:
-                                    self.set_status(index, "运行中（持续运行，不自动关闭）")
+                                    self.set_status(index, "运行中（如鸢已启动）" if state.get("game_launch_done") else "等待如鸢启动")
                                 continue
 
                     except Exception as exc:
